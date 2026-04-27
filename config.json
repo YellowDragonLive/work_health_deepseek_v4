@@ -1,0 +1,23 @@
+{
+  "version": "1.0",
+  "work_duration": 25,
+  "break_duration": 5,
+  "long_break_duration": 15,
+  "snooze_duration": 5,
+  "pomodoro_long_interval": 4,
+  "auto_start": false,
+  "audio_enabled": true,
+  "music": {
+    "work": "src/assets/default_music.wav",
+    "break": "",
+    "prompt": ""
+  },
+  "schedule": {
+    "morning_start": "08:00",
+    "morning_rush_end": "10:30",
+    "morning_rush_work": 45,
+    "morning_rush_break": 5,
+    "evening_start": "18:00",
+    "night_start": "22:00"
+  }
+}

@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+app.log
+journal_data.json
+health_data.json
+*.mp3
+.idea/
+.vscode/
+*.swp
+*.swo
