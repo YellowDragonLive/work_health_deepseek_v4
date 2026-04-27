@@ -1,12 +1,12 @@
 {
   "version": "1.0",
-  "work_duration": 25,
-  "break_duration": 5,
-  "long_break_duration": 15,
-  "snooze_duration": 5,
-  "pomodoro_long_interval": 4,
+  "work_duration": 1,
+  "break_duration": 30,
+  "long_break_duration": 45,
+  "snooze_duration": 30,
+  "pomodoro_long_interval": 2,
   "auto_start": false,
-  "audio_enabled": true,
+  "audio_enabled": false,
   "music": {
     "work": "src/assets/default_music.wav",
     "break": "",
@@ -15,8 +15,8 @@
   "schedule": {
     "morning_start": "08:00",
     "morning_rush_end": "10:30",
-    "morning_rush_work": 45,
-    "morning_rush_break": 5,
+    "morning_rush_work": 1,
+    "morning_rush_break": 30,
     "evening_start": "18:00",
     "night_start": "22:00"
   }
