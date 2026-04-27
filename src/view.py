@@ -40,6 +40,12 @@ class View:
         self.root.withdraw()
         apply_theme()
 
+        def _tk_excepthook(exc_type, exc_value, exc_tb):
+            import traceback
+            msg = "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
+            logger.critical("Tkinter unhandled exception:\n%s", msg)
+        self.root.report_callback_exception = _tk_excepthook
+
         self._reminder: Optional[ReminderWindow] = None
         self._tray_icon: Optional[pystray.Icon] = None
         self._startup_grace = True

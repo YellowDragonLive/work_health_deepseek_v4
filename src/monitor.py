@@ -75,8 +75,8 @@ class Monitor:
 
     def _reload_config(self):
         if self._test_mode:
-            self._work_duration = 4
-            self._break_duration = 3
+            self._work_duration = 6
+            self._break_duration = 5
             return
         cfg = self.config_manager.config
         schedule = cfg.get("schedule", {})
@@ -186,20 +186,14 @@ class Monitor:
                 logger.info("PROMPT snooze → WORK")
                 self.state = State.WORK
                 self._reload_config()
-                snooze = self.config_manager.config.get("snooze_duration", 5) * 60
+                snooze = self._get_snooze_duration()
                 self.remaining = snooze
                 self._push_show("show_work")
                 return
             logger.info("PROMPT → BREAK (action=%s)", action)
             self.state = State.BREAK
             self.pomodoro_count += 1
-            interval = self.config_manager.config.get("pomodoro_long_interval", 4)
-            if self.pomodoro_count >= interval:
-                self._break_duration = self.config_manager.config.get("long_break_duration", 15) * 60
-                self.pomodoro_count = 0
-                logger.info("Long break triggered")
-            else:
-                self._break_duration = self.config_manager.config.get("break_duration", 5) * 60
+            self._break_duration = self._get_break_duration()
             self.remaining = self._break_duration
             self.audio.reset_play_state()
             self.audio.play_for_state(AudioState.BREAK)
@@ -207,7 +201,7 @@ class Monitor:
 
         elif self.state == State.BREAK:
             if action == "snooze":
-                snooze = self.config_manager.config.get("snooze_duration", 5) * 60
+                snooze = self._get_snooze_duration()
                 self.remaining += snooze
                 logger.info("BREAK snoozed: +%ds remaining=%d", snooze, self.remaining)
                 self._push_timer()
@@ -219,6 +213,20 @@ class Monitor:
             self.audio.reset_play_state()
             self.audio.play_for_state(AudioState.WORK)
             self._push_show("show_work")
+
+    def _get_snooze_duration(self) -> int:
+        if self._test_mode:
+            return 1
+        return self.config_manager.config.get("snooze_duration", 5) * 60
+
+    def _get_break_duration(self) -> int:
+        if self._test_mode:
+            return 5
+        interval = self.config_manager.config.get("pomodoro_long_interval", 4)
+        if self.pomodoro_count >= interval:
+            self.pomodoro_count = 0
+            return self.config_manager.config.get("long_break_duration", 15) * 60
+        return self.config_manager.config.get("break_duration", 5) * 60
 
     def update_config(self):
         self._reload_config()
