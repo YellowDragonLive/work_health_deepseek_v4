@@ -42,10 +42,12 @@ class View:
 
         self._reminder: Optional[ReminderWindow] = None
         self._tray_icon: Optional[pystray.Icon] = None
+        self._startup_grace = True
 
         self._start_tray()
         self._poll_queue()
-        self.monitor.start()
+        delay_ms = 15000 if not self._test_mode else 0
+        self.root.after(delay_ms, self._start_monitor)
 
     def _start_tray(self):
         icon_path = os.path.join(self.root_dir, "src", "assets", "icon.png")
@@ -86,8 +88,13 @@ class View:
                 m, s = divmod(remaining, 60)
                 self._tray_icon.title = f"Work Health [{state}] {m:02d}:{s:02d}"
 
-        elif event in ("show_prompt", "state_change"):
+        elif event == "show_prompt":
             self._show_reminder(mode="prompt")
+
+        elif event == "state_change":
+            if self._tray_icon:
+                m, s = divmod(remaining, 60)
+                self._tray_icon.title = f"Work Health [{state}] {m:02d}:{s:02d}"
 
         elif event == "show_break":
             self._show_reminder(mode="break")
@@ -170,6 +177,10 @@ class View:
     def _on_tray_exit(self, icon, item):
         icon.stop()
         self._shutdown()
+
+    def _start_monitor(self):
+        self._startup_grace = False
+        self.monitor.start()
 
     def _shutdown(self):
         self.monitor.stop()

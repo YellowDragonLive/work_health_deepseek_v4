@@ -158,6 +158,15 @@ class Monitor:
         action = self._user_action or "dismiss"
         self._user_ready.clear()
 
+        if action == "escape":
+            self.state = State.WORK
+            self._reload_config()
+            self.remaining = self._work_duration
+            self.audio.reset_play_state()
+            self.audio.play_for_state(AudioState.WORK)
+            self._push_show("show_work")
+            return
+
         if self.state == State.PROMPT:
             if action == "snooze":
                 self.state = State.WORK

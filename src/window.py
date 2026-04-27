@@ -23,8 +23,8 @@ class ReminderWindow:
         self.root.attributes("-fullscreen", True)
         self.root.attributes("-topmost", True)
         self.root.configure(bg=COLORS["bg_dark"])
-        self.root.bind("<Escape>", lambda e: self._dismiss())
-        self.root.protocol("WM_DELETE_WINDOW", self._dismiss)
+        self.root.bind("<Escape>", lambda e: self._escape())
+        self.root.protocol("WM_DELETE_WINDOW", self._escape)
 
         self.on_answer = on_answer
         self.on_dismiss = on_dismiss
@@ -204,6 +204,10 @@ class ReminderWindow:
     def _dismiss(self):
         if self.on_dismiss:
             self.on_dismiss(action="dismiss")
+
+    def _escape(self):
+        if self.on_dismiss:
+            self.on_dismiss(action="escape")
 
     def show(self):
         self.root.deiconify()
