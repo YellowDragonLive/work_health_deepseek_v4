@@ -2,10 +2,13 @@
 
 import tkinter as tk
 from tkinter import ttk
+import logging
 from typing import Callable, Optional
 from src.theme import FONTS, COLORS
 from src.ui_left import LifeGamePanel
 from src.ui_right import HealthPanel
+
+logger = logging.getLogger(__name__)
 
 
 class ReminderWindow:
@@ -33,8 +36,10 @@ class ReminderWindow:
         self._questions = []
         self._answer_widgets = []
         self._mode = "prompt"
+        self._closing = False
 
         self._build_layout()
+        logger.info("ReminderWindow created")
 
     def _build_layout(self):
         self.root.grid_columnconfigure(0, weight=1, uniform="col")
@@ -159,14 +164,19 @@ class ReminderWindow:
         snooze_btn.pack(side="left", padx=10)
 
     def update_timer(self, seconds: int):
-        m, s = divmod(seconds, 60)
-        self._timer_label.configure(text=f"{m:02d}:{s:02d}")
-        if seconds <= 10:
-            self._timer_label.configure(fg=COLORS["accent_red"])
-        elif seconds <= 30:
-            self._timer_label.configure(fg=COLORS["accent_orange"])
-        else:
-            self._timer_label.configure(fg=COLORS["accent_green"])
+        if self._closing:
+            return
+        try:
+            m, s = divmod(seconds, 60)
+            self._timer_label.configure(text=f"{m:02d}:{s:02d}")
+            if seconds <= 10:
+                self._timer_label.configure(fg=COLORS["accent_red"])
+            elif seconds <= 30:
+                self._timer_label.configure(fg=COLORS["accent_orange"])
+            else:
+                self._timer_label.configure(fg=COLORS["accent_green"])
+        except tk.TclError:
+            pass
 
     def _collect_answers(self) -> list:
         results = []
@@ -210,20 +220,35 @@ class ReminderWindow:
             self.on_dismiss(action="escape")
 
     def show(self):
-        self.root.deiconify()
-        self.root.lift()
-        self.root.focus_force()
+        if self._closing:
+            return
+        try:
+            self.root.deiconify()
+            self.root.lift()
+            self.root.focus_force()
+            logger.info("ReminderWindow shown (mode=%s)", self._mode)
+        except tk.TclError as e:
+            logger.warning("ReminderWindow show failed: %s", e)
 
     def hide(self):
         self.root.withdraw()
 
     def close(self):
+        if self._closing:
+            return
+        self._closing = True
+        logger.info("ReminderWindow closing...")
         try:
+            self._left_panel.destroy()
+            self._right_panel.destroy()
             self.root.destroy()
-        except tk.TclError:
-            pass
+            logger.info("ReminderWindow destroyed")
+        except tk.TclError as e:
+            logger.warning("ReminderWindow close error: %s", e)
 
     def is_alive(self) -> bool:
+        if self._closing:
+            return False
         try:
             return self.root.winfo_exists()
         except tk.TclError:

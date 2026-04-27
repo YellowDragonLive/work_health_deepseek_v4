@@ -97,49 +97,60 @@ class Monitor:
             self._break_duration = cfg.get("break_duration", 5) * 60
 
     def _push_timer(self):
-        self.gui_queue.put({
-            "event": "timer_update",
-            "state": self.state.value,
-            "remaining": self.remaining
-        })
+        try:
+            self.gui_queue.put({
+                "event": "timer_update",
+                "state": self.state.value,
+                "remaining": self.remaining
+            })
+        except Exception:
+            pass
 
     def _push_show(self, event_name: str):
-        self.gui_queue.put({
-            "event": event_name,
-            "state": self.state.value,
-            "remaining": self.remaining
-        })
+        try:
+            self.gui_queue.put({
+                "event": event_name,
+                "state": self.state.value,
+                "remaining": self.remaining
+            })
+        except Exception:
+            pass
 
     def _run(self):
         self._push_show("state_change")
         while self._running:
-            if self._paused:
-                time.sleep(0.5)
-                continue
+            try:
+                if self._paused:
+                    time.sleep(0.5)
+                    continue
 
-            if self.state == State.PROMPT:
+                if self.state == State.PROMPT:
+                    if self._user_ready.is_set():
+                        self._on_user_done()
+                        continue
+                    time.sleep(0.5)
+                    continue
+
                 if self._user_ready.is_set():
                     self._on_user_done()
+                    self._user_ready.clear()
                     continue
+
+                time.sleep(1)
+                if self._paused:
+                    continue
+                self.remaining -= 1
+                self._push_timer()
+
+                if self.remaining <= 0:
+                    self._handle_expiry()
+            except Exception as e:
+                logger.exception("Monitor _run error: %s", e)
                 time.sleep(0.5)
-                continue
-
-            if self._user_ready.is_set():
-                self._on_user_done()
-                self._user_ready.clear()
-                continue
-
-            time.sleep(1)
-            if self._paused:
-                continue
-            self.remaining -= 1
-            self._push_timer()
-
-            if self.remaining <= 0:
-                self._handle_expiry()
 
     def _handle_expiry(self):
         if self.state == State.WORK:
+            logger.info("Work expired → transitioning to PROMPT")
             self.state = State.PROMPT
             self.remaining = 0
             self.audio.reset_play_state()
@@ -147,6 +158,7 @@ class Monitor:
             self._user_ready.clear()
             self._push_show("show_prompt")
         elif self.state == State.BREAK:
+            logger.info("Break expired → transitioning to WORK")
             self.state = State.WORK
             self._reload_config()
             self.remaining = self._work_duration
@@ -157,8 +169,10 @@ class Monitor:
     def _on_user_done(self):
         action = self._user_action or "dismiss"
         self._user_ready.clear()
+        logger.info("User done: action=%s current_state=%s", action, self.state.value)
 
         if action == "escape":
+            logger.info("ESC: returning to WORK")
             self.state = State.WORK
             self._reload_config()
             self.remaining = self._work_duration
@@ -169,18 +183,21 @@ class Monitor:
 
         if self.state == State.PROMPT:
             if action == "snooze":
+                logger.info("PROMPT snooze → WORK")
                 self.state = State.WORK
                 self._reload_config()
                 snooze = self.config_manager.config.get("snooze_duration", 5) * 60
                 self.remaining = snooze
                 self._push_show("show_work")
                 return
+            logger.info("PROMPT → BREAK (action=%s)", action)
             self.state = State.BREAK
             self.pomodoro_count += 1
             interval = self.config_manager.config.get("pomodoro_long_interval", 4)
             if self.pomodoro_count >= interval:
                 self._break_duration = self.config_manager.config.get("long_break_duration", 15) * 60
                 self.pomodoro_count = 0
+                logger.info("Long break triggered")
             else:
                 self._break_duration = self.config_manager.config.get("break_duration", 5) * 60
             self.remaining = self._break_duration
@@ -192,8 +209,10 @@ class Monitor:
             if action == "snooze":
                 snooze = self.config_manager.config.get("snooze_duration", 5) * 60
                 self.remaining += snooze
+                logger.info("BREAK snoozed: +%ds remaining=%d", snooze, self.remaining)
                 self._push_timer()
                 return
+            logger.info("BREAK ended early → WORK")
             self.state = State.WORK
             self._reload_config()
             self.remaining = self._work_duration

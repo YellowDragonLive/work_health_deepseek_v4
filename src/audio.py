@@ -68,26 +68,26 @@ class AudioManager:
             return
         if state in self._played_states:
             return
-        self._init_pygame()
-        key_map = {
-            AudioState.WORK: "work",
-            AudioState.BREAK: "break",
-            AudioState.PROMPT: "prompt",
-        }
-        key = key_map.get(state, "")
-        music_config = self._config.get("music", {})
-        file_path = music_config.get(key, "")
-        resolved = self._resolve_path(file_path)
-        if not resolved:
-            return
         try:
+            self._init_pygame()
+            key_map = {
+                AudioState.WORK: "work",
+                AudioState.BREAK: "break",
+                AudioState.PROMPT: "prompt",
+            }
+            key = key_map.get(state, "")
+            music_config = self._config.get("music", {})
+            file_path = music_config.get(key, "")
+            resolved = self._resolve_path(file_path)
+            if not resolved:
+                return
             import pygame
             self._stop_all()
             pygame.mixer.music.load(resolved)
             pygame.mixer.music.play(loops=0)
             self._played_states.add(state)
             self._current_state = state
-            logger.info("Playing audio for state: %s", state.value)
+            logger.info("Playing audio for state: %s file=%s", state.value, resolved)
         except Exception as e:
             logger.warning("Audio playback failed for %s: %s", state.value, e)
 

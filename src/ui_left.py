@@ -3,7 +3,10 @@
 import tkinter as tk
 from tkinter import ttk
 import textwrap
+import logging
 from src.theme import FONTS, COLORS
+
+logger = logging.getLogger(__name__)
 
 
 class LifeGamePanel(tk.Frame):
@@ -12,6 +15,7 @@ class LifeGamePanel(tk.Frame):
     def __init__(self, parent, life_game_data: dict, **kwargs):
         super().__init__(parent, bg=COLORS["bg_panel"], **kwargs)
         self.data = life_game_data
+        self._scroll_binding_id: str = ""
         self._build()
 
     def _section_label(self, text: str) -> tk.Label:
@@ -34,6 +38,7 @@ class LifeGamePanel(tk.Frame):
         )
 
     def _build(self):
+        self._teardown_scroll()
         canvas = tk.Canvas(self, bg=COLORS["bg_panel"], highlightthickness=0)
         scrollbar = ttk.Scrollbar(self, orient="vertical", command=canvas.yview)
         container = tk.Frame(canvas, bg=COLORS["bg_panel"])
@@ -89,9 +94,26 @@ class LifeGamePanel(tk.Frame):
 
     def _bind_scroll(self, canvas: tk.Canvas):
         def _on_mousewheel(event):
-            canvas.yview_scroll(-1 * int(event.delta / 120), "units")
-        canvas.bind_all("<MouseWheel>", _on_mousewheel, add="+")
-        self._mousewheel_handler = _on_mousewheel
+            try:
+                canvas.yview_scroll(-1 * int(event.delta / 120), "units")
+            except tk.TclError:
+                pass
+        toplevel = self.winfo_toplevel()
+        self._scroll_binding_id = toplevel.bind("<MouseWheel>", _on_mousewheel, add="+")
+        canvas.bind("<MouseWheel>", _on_mousewheel, add="+")
+
+    def _teardown_scroll(self):
+        if self._scroll_binding_id:
+            try:
+                toplevel = self.winfo_toplevel()
+                toplevel.unbind("<MouseWheel>", self._scroll_binding_id)
+            except tk.TclError:
+                pass
+            self._scroll_binding_id = ""
+
+    def destroy(self):
+        self._teardown_scroll()
+        super().destroy()
 
     def refresh(self, data: dict):
         """Reload with new life game data."""

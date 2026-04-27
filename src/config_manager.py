@@ -91,6 +91,7 @@ class ConfigManager:
         }
         journal = self.journal
         journal.setdefault("entries", []).append(entry)
+        logger.info("Journal entry added: period=%s count=%d", period, len(answers))
         self._write_json(self._journal_path, journal)
 
     def invalidate_journal(self):
@@ -110,6 +111,7 @@ class ConfigManager:
         }
         health = self.health
         health.setdefault("entries", []).append(entry)
+        logger.info("Health entry added: %s", data)
         self._write_json(self._health_path, health)
 
     def invalidate_health(self):

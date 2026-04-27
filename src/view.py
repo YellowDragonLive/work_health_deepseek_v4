@@ -81,31 +81,39 @@ class View:
         state = msg.get("state", "")
         remaining = msg.get("remaining", 0)
 
-        if event == "timer_update":
-            if self._reminder and self._reminder.is_alive():
-                self._reminder.update_timer(remaining)
-            if self._tray_icon:
-                m, s = divmod(remaining, 60)
-                self._tray_icon.title = f"Work Health [{state}] {m:02d}:{s:02d}"
+        try:
+            if event == "timer_update":
+                if self._reminder and self._reminder.is_alive():
+                    self._reminder.update_timer(remaining)
+                if self._tray_icon:
+                    m, s = divmod(remaining, 60)
+                    self._tray_icon.title = f"Work Health [{state}] {m:02d}:{s:02d}"
 
-        elif event == "show_prompt":
-            self._show_reminder(mode="prompt")
+            elif event == "show_prompt":
+                logger.info("Event: show_prompt")
+                self._show_reminder(mode="prompt")
 
-        elif event == "state_change":
-            if self._tray_icon:
-                m, s = divmod(remaining, 60)
-                self._tray_icon.title = f"Work Health [{state}] {m:02d}:{s:02d}"
+            elif event == "state_change":
+                logger.info("Event: state_change state=%s remaining=%d", state, remaining)
+                if self._tray_icon:
+                    m, s = divmod(remaining, 60)
+                    self._tray_icon.title = f"Work Health [{state}] {m:02d}:{s:02d}"
 
-        elif event == "show_break":
-            self._show_reminder(mode="break")
+            elif event == "show_break":
+                logger.info("Event: show_break remaining=%d", remaining)
+                self._show_reminder(mode="break")
 
-        elif event == "show_work":
-            self._hide_reminder()
-            if self._test_mode:
-                self._cycle_count += 1
-                if self._cycle_count >= 1:
-                    logger.info("Test cycle complete — shutting down in 2s")
-                    self.root.after(2000, self._shutdown)
+            elif event == "show_work":
+                logger.info("Event: show_work — hiding reminder")
+                self._hide_reminder()
+                if self._test_mode:
+                    self._cycle_count += 1
+                    if self._cycle_count >= 1:
+                        logger.info("Test cycle complete — shutting down in 2s")
+                        self.root.after(2000, self._shutdown)
+        except Exception:
+            logger.exception("Unhandled error in _handle_event")
+
 
     def _show_reminder(self, mode: str):
         if self._reminder and self._reminder.is_alive():
@@ -134,22 +142,25 @@ class View:
             self.root.after(1500, self._test_auto_answer)
 
     def _hide_reminder(self):
-        if self._reminder and self._reminder.is_alive():
-            self._reminder.close()
-        self._reminder = None
+        if self._reminder:
+            if self._reminder.is_alive():
+                logger.info("Hiding and closing ReminderWindow")
+                self._reminder.close()
+            self._reminder = None
 
     def _on_answer(self, answers: list):
         period = get_current_period()
+        logger.info("Saving journal entry: %d answers, period=%s", len(answers), period)
         self.config_manager.add_journal_entry(answers, period)
         self.monitor.user_ready("submit")
-        logger.info("Journal entry saved (%d answers, period=%s)", len(answers), period)
 
     def _on_dismiss(self, action: str = "dismiss"):
+        logger.info("Dismiss action: %s", action)
         self.monitor.user_ready(action)
 
     def _on_health_save(self, data: dict):
+        logger.info("Saving health data: %s", data)
         self.config_manager.add_health_entry(data)
-        logger.info("Health data saved: %s", data)
 
     def _test_auto_answer(self):
         """Auto-submit test answers in test mode."""
@@ -180,9 +191,11 @@ class View:
 
     def _start_monitor(self):
         self._startup_grace = False
+        logger.info("Startup grace period ended — starting monitor")
         self.monitor.start()
 
     def _shutdown(self):
+        logger.info("Shutting down...")
         self.monitor.stop()
         if self._reminder:
             self._reminder.close()
