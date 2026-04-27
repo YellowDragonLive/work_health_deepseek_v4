@@ -3,6 +3,7 @@
 Usage:
     python main.py              # Launches the app (kills old instances, starts in background)
     python main.py --nowindow   # Internal: runs the actual app without console
+    python main.py --test       # Test mode: full cycle in ~10s (4s work → prompt → 4s break)
 """
 
 import os
@@ -27,11 +28,11 @@ def _setup_logging():
     )
 
 
-def _run_foreground():
+def _run_foreground(test_mode: bool = False):
     """Run the application with full GUI (tray + monitor + reminders)."""
     _setup_logging()
     logger = logging.getLogger("main")
-    logger.info("Starting Work Health... root=%s", _ROOT_DIR)
+    logger.info("Starting Work Health... root=%s test_mode=%s", _ROOT_DIR, test_mode)
 
     from src.utils import SingleInstance, kill_existing_instances, kill_port_owner
     from src.view import View
@@ -43,7 +44,7 @@ def _run_foreground():
         return
 
     try:
-        view = View(_ROOT_DIR)
+        view = View(_ROOT_DIR, test_mode=test_mode)
         view.run()
     except KeyboardInterrupt:
         logger.info("Interrupted by user")
@@ -57,16 +58,20 @@ def _run_foreground():
 def main():
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--nowindow", action="store_true")
+    parser.add_argument("--test", action="store_true")
     args, _ = parser.parse_known_args()
 
     if args.nowindow:
-        _run_foreground()
+        _run_foreground(test_mode=args.test)
         return
 
     from src.utils import kill_existing_instances, launch_nowindow
     kill_existing_instances()
     script_path = os.path.abspath(__file__)
-    launch_nowindow([script_path, "--nowindow"])
+    extra_args = []
+    if args.test:
+        extra_args.append("--test")
+    launch_nowindow([script_path, "--nowindow"] + extra_args)
     sys.exit(0)
 
 

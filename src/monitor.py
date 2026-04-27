@@ -21,10 +21,12 @@ class State(Enum):
 class Monitor:
     """Background state machine that drives the work-break cycle."""
 
-    def __init__(self, config_manager, audio_manager: AudioManager, gui_queue: Queue):
+    def __init__(self, config_manager, audio_manager: AudioManager, gui_queue: Queue,
+                 test_mode: bool = False):
         self.config_manager = config_manager
         self.audio = audio_manager
         self.gui_queue = gui_queue
+        self._test_mode = test_mode
         self.state = State.WORK
         self.remaining = 0
         self._running = False
@@ -72,6 +74,10 @@ class Monitor:
         self._user_ready.set()
 
     def _reload_config(self):
+        if self._test_mode:
+            self._work_duration = 4
+            self._break_duration = 3
+            return
         cfg = self.config_manager.config
         schedule = cfg.get("schedule", {})
         now = datetime.now().time()

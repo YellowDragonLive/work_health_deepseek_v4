@@ -24,12 +24,17 @@ logger = logging.getLogger(__name__)
 class View:
     """Central controller: tray icon, tkinter event loop, and monitor-to-UI bridge."""
 
-    def __init__(self, root_dir: str):
+    def __init__(self, root_dir: str, test_mode: bool = False):
         self.root_dir = root_dir
+        self._test_mode = test_mode
+        self._cycle_count = 0
         self.config_manager = ConfigManager(root_dir)
+        if self._test_mode:
+            self.config_manager.config["audio_enabled"] = False
         self.audio_manager = AudioManager(self.config_manager.config, root_dir)
         self.gui_queue: Queue = Queue()
-        self.monitor = Monitor(self.config_manager, self.audio_manager, self.gui_queue)
+        self.monitor = Monitor(self.config_manager, self.audio_manager, self.gui_queue,
+                               test_mode=test_mode)
 
         self.root = tk.Tk()
         self.root.withdraw()
@@ -89,6 +94,11 @@ class View:
 
         elif event == "show_work":
             self._hide_reminder()
+            if self._test_mode:
+                self._cycle_count += 1
+                if self._cycle_count >= 1:
+                    logger.info("Test cycle complete — shutting down in 2s")
+                    self.root.after(2000, self._shutdown)
 
     def _show_reminder(self, mode: str):
         if self._reminder and self._reminder.is_alive():
@@ -98,21 +108,23 @@ class View:
                 questions = get_questions(3, period)
                 self._reminder.set_questions(questions)
             self._reminder.show()
-            return
+        else:
+            life_game = self.config_manager.life_game
+            self._reminder = ReminderWindow(
+                life_game_data=life_game,
+                on_answer=self._on_answer,
+                on_dismiss=self._on_dismiss,
+                on_health_save=self._on_health_save,
+            )
+            self._reminder.set_mode(mode)
+            if mode == "prompt":
+                period = get_current_period()
+                questions = get_questions(3, period)
+                self._reminder.set_questions(questions)
+            self._reminder.show()
 
-        life_game = self.config_manager.life_game
-        self._reminder = ReminderWindow(
-            life_game_data=life_game,
-            on_answer=self._on_answer,
-            on_dismiss=self._on_dismiss,
-            on_health_save=self._on_health_save,
-        )
-        self._reminder.set_mode(mode)
-        if mode == "prompt":
-            period = get_current_period()
-            questions = get_questions(3, period)
-            self._reminder.set_questions(questions)
-        self._reminder.show()
+        if self._test_mode and mode == "prompt":
+            self.root.after(1500, self._test_auto_answer)
 
     def _hide_reminder(self):
         if self._reminder and self._reminder.is_alive():
@@ -131,6 +143,17 @@ class View:
     def _on_health_save(self, data: dict):
         self.config_manager.add_health_entry(data)
         logger.info("Health data saved: %s", data)
+
+    def _test_auto_answer(self):
+        """Auto-submit test answers in test mode."""
+        if self._reminder and self._reminder.is_alive():
+            answers = [{
+                "question_id": "test",
+                "category": "测试",
+                "question": "测试模式自动回答",
+                "answer": "测试 — 自动提交"
+            }]
+            self._on_answer(answers)
 
     def _on_tray_show(self, icon, item):
         self._show_reminder(mode="prompt")
